@@ -1,0 +1,31 @@
+name: Build VMC
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile VPK
+        run: |
+          docker run --rm -v "$PWD:/workspace" -w /workspace vitasdk/vitasdk:2026.08 sh -ec '
+            arm-vita-eabi-gcc -std=gnu11 -O2 -Wl,-q -fno-lto main.c -o VMC.elf -lvita2d -lSceDisplay_stub -lSceGxm_stub -lSceSysmodule_stub -lSceCtrl_stub -lScePgf_stub -lScePvf_stub -lSceCommonDialog_stub -lfreetype -lpng -ljpeg -lbz2 -lz -lm -lSceAppMgr_stub -lSceLibKernel_stub
+            vita-elf-create VMC.elf VMC.velf
+            vita-make-fself -s VMC.velf eboot.bin
+            vita-mksfoex -s TITLE_ID=VMC000001 "Vita Media Center" param.sfo
+            vita-pack-vpk -s param.sfo -b eboot.bin VMC.vpk
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VMC
+          path: VMC.vpk
+          if-no-files-found: error
